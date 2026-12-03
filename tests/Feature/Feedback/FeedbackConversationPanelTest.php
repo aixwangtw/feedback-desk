@@ -304,6 +304,35 @@ class FeedbackConversationPanelTest extends TestCase
         }
     }
 
+    public function test_panel_conversation_lists_every_attachment_at_the_top_with_existing_routes(): void
+    {
+        $report = $this->report(str_repeat('很長的標題', 20), now()->subDay(), ['description' => '附件說明']);
+        $message = $this->message($report, FeedbackAuthorType::Reporter, now()->subHour(), '再補一張', '老師');
+        FeedbackAttachment::factory()->create(['feedback_report_id' => $report->id, 'feedback_message_id' => null, 'original_name' => 'first.png']);
+        FeedbackAttachment::factory()->create(['feedback_report_id' => $report->id, 'feedback_message_id' => null, 'original_name' => 'second.png']);
+        FeedbackAttachment::factory()->create(['feedback_report_id' => $report->id, 'feedback_message_id' => $message->id, 'original_name' => 'third.png']);
+
+        foreach (['actingAsOwner', 'actingAsClient'] as $actingAs) {
+            $this->{$actingAs}();
+            $html = $this->getJson(route('feedback.conversations.show', [$this->project, $report]))->assertOk()->json('html');
+            $this->assertStringContainsString('附件（3）', $html);
+            $this->assertSame(3, substr_count($html, 'data-chat-report-attachment>'));
+            $this->assertLessThan(strpos($html, 'data-author='), strpos($html, 'data-chat-report-attachments'));
+            foreach (FeedbackAttachment::query()->where('feedback_report_id', $report->id)->get() as $attachment) {
+                $this->assertStringContainsString(route('feedback.attachments.show', [$this->project, $report, $attachment]), $html);
+            }
+        }
+    }
+
+    public function test_panel_title_wraps_instead_of_truncating(): void
+    {
+        $component = file_get_contents(resource_path('views/components/feedback/chat-panel.blade.php'));
+        preg_match('/<h3[^>]*data-chat-thread-title[^>]*>/', $component, $match);
+        $this->assertNotEmpty($match);
+        $this->assertStringNotContainsString('truncate', $match[0]);
+        $this->assertStringContainsString('break-words', $match[0]);
+    }
+
     public function test_reply_from_the_panel_returns_json_and_stores_images(): void
     {
         $report = $this->report('要回覆的單', now()->subDay());

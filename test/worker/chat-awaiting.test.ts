@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { CHAT_DISMISSED_KEY, chatTabCounts, filterByTab, isAwaitingReply, rememberDismissed, shouldAutoOpen, type StorageLike } from '../../src/shared/chat-tabs';
+import { CHAT_DISMISSED_KEY, chatTabCounts, defaultChatTab, filterByTab, isAwaitingReply, rememberDismissed, shouldAutoOpen, type StorageLike } from '../../src/shared/chat-tabs';
 import type { Report } from '../../src/worker/lib/models';
 import { Browser, seedProject, seedReport, type SeededProject } from './helpers';
 
@@ -74,23 +74,36 @@ describe('對話面板的未回覆判定', () => {
         expect(awaitingOf(JSON.parse(text), report)).toBe(false);
     });
 
-    it('the panel has the 未回覆／已回覆 tabs, 未回覆 selected first', async () => {
+    it('the panel has the 待處理／待回覆／已完成 tabs, 待處理 selected first', async () => {
         const seeded = await seedProject();
         const html = await (await (await new Browser().asOwner(seeded)).get(`/p/${seeded.project.slug}`)).text();
         expect(html).toContain('role="tablist" aria-label="對話分類" data-chat-tabs');
-        expect(html).toMatch(/aria-selected="true"[^>]*data-chat-tab="awaiting">未回覆 <span data-chat-tab-count="awaiting">/);
-        expect(html).toMatch(/aria-selected="false"[^>]*data-chat-tab="replied">已回覆 <span data-chat-tab-count="replied">/);
+        expect(html).toMatch(/aria-selected="true"[^>]*data-chat-tab="developer">待處理 <span data-chat-tab-count="developer">/);
+        expect(html).toMatch(/aria-selected="false"[^>]*data-chat-tab="client">待回覆 <span data-chat-tab-count="client">/);
+        expect(html).toMatch(/aria-selected="false"[^>]*data-chat-tab="completed">已完成 <span data-chat-tab-count="completed">/);
     });
 });
 
 describe('對話面板頁籤的純邏輯', () => {
-    const items = [{ id: 'a', awaiting_reply: true }, { id: 'b', awaiting_reply: false }, { id: 'c', awaiting_reply: true }, { id: 'd' }];
 
-    it('filters and counts by tab', () => {
-        expect(filterByTab(items, 'awaiting').map((item) => item.id)).toEqual(['a', 'c']);
-        expect(filterByTab(items, 'replied').map((item) => item.id)).toEqual(['b', 'd']);
-        expect(chatTabCounts(items)).toEqual({ awaiting: 2, replied: 2 });
-        expect(chatTabCounts([])).toEqual({ awaiting: 0, replied: 0 });
+    const tabItems = [{ id: 'a', status_key: 'new' }, { id: 'b', status_key: 'needs_input' }, { id: 'c', status_key: 'completed' }, { id: 'd', status_key: 'new' }, { id: 'e' }];
+
+    it('filters and counts by status into three tabs', () => {
+        expect(filterByTab(tabItems, 'developer').map((item) => item.id)).toEqual(['a', 'd', 'e']);
+        expect(filterByTab(tabItems, 'client').map((item) => item.id)).toEqual(['b']);
+        expect(filterByTab(tabItems, 'completed').map((item) => item.id)).toEqual(['c']);
+        expect(chatTabCounts(tabItems)).toEqual({ developer: 3, client: 1, completed: 1 });
+        expect(chatTabCounts([])).toEqual({ developer: 0, client: 0, completed: 0 });
+    });
+
+    it('picks the default tab: team prefers 待處理 then 待回覆; client prefers 待回覆 then 待處理', () => {
+        expect(defaultChatTab(tabItems, true)).toBe('developer');
+        expect(defaultChatTab([{ status_key: 'needs_input' }, { status_key: 'completed' }], true)).toBe('client');
+        expect(defaultChatTab([{ status_key: 'completed' }], true)).toBe('client');
+        expect(defaultChatTab([], true)).toBe('client');
+        expect(defaultChatTab(tabItems, false)).toBe('client');
+        expect(defaultChatTab([{ status_key: 'new' }, { status_key: 'completed' }], false)).toBe('developer');
+        expect(defaultChatTab([], false)).toBe('developer');
     });
 
     it('decides awaiting from the last speaker, falling back to the creator', () => {

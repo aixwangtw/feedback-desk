@@ -1,10 +1,20 @@
+import { TAB_LABELS, WAITING_STATUS, type WaitingSide } from './status';
+
 /**
- * 右下角對話面板的「未回覆／已回覆」頁籤與自動展開規則（純邏輯；DOM 在 client/chat-panel.js）。
+ * 右下角對話面板的「待處理／待回覆／已完成」三個頁籤（與清單相同：new／needs_input／completed）與自動展開規則（純邏輯；DOM 在 client/chat-panel.js）。
  * 未回覆＝單未完成，且對方最後發言、自己還沒回（伺服器端算好的 awaiting_reply）；待審留言草稿不算回覆，
  * 團隊端還有沒送出的草稿時也算未回覆（伺服器端加上去，面板自動彈出並打開第一張有草稿的單）。
  */
-export const CHAT_TABS = ['awaiting', 'replied'] as const;
-export type ChatTab = (typeof CHAT_TABS)[number];
+export const CHAT_TABS = ['developer', 'client', 'completed'] as const satisfies readonly WaitingSide[];
+export type ChatTab = WaitingSide;
+
+/** 頁籤名稱沿用清單的固定名稱。 */
+export const CHAT_TAB_LABELS = TAB_LABELS;
+
+/** 清單 JSON 的 status_key（資料庫狀態值）對應頁籤；沒有或不認得的當待處理。 */
+export function tabOfStatus(statusKey: string | undefined): ChatTab {
+    return CHAT_TABS.find((tab) => WAITING_STATUS[tab] === statusKey) ?? 'developer';
+}
 
 /** 手動收合後記在 sessionStorage，同一次瀏覽不再自動展開。 */
 export const CHAT_DISMISSED_KEY = 'feedback-chat-dismissed';
@@ -27,13 +37,28 @@ export function isAwaitingReply(status: string, latestAuthor: 'reporter' | 'owne
     return isOwner ? clientSpokeLast : !clientSpokeLast;
 }
 
-export function filterByTab<T extends { awaiting_reply?: boolean }>(items: T[], tab: ChatTab): T[] {
-    return items.filter((item) => (tab === 'awaiting') === (item.awaiting_reply === true));
+export function filterByTab<T extends { status_key?: string }>(items: T[], tab: ChatTab): T[] {
+    return items.filter((item) => tabOfStatus(item.status_key) === tab);
 }
 
-export function chatTabCounts(items: Array<{ awaiting_reply?: boolean }>): Record<ChatTab, number> {
-    const awaiting = items.filter((item) => item.awaiting_reply === true).length;
-    return { awaiting, replied: items.length - awaiting };
+export function chatTabCounts(items: Array<{ status_key?: string }>): Record<ChatTab, number> {
+    const counts: Record<ChatTab, number> = { developer: 0, client: 0, completed: 0 };
+    for (const item of items) {
+        counts[tabOfStatus(item.status_key)] += 1;
+    }
+    return counts;
+}
+
+/**
+ * 第一次打開預設的頁籤。團隊端：待處理有單就開待處理，否則開待回覆（待回覆也 0 時仍開待回覆）；
+ * 客戶端：客戶該動手的是待回覆，有單就開待回覆，否則開待處理。
+ */
+export function defaultChatTab(items: Array<{ status_key?: string }>, isOwner: boolean): ChatTab {
+    const counts = chatTabCounts(items);
+    if (isOwner) {
+        return counts.developer > 0 ? 'developer' : 'client';
+    }
+    return counts.client > 0 ? 'client' : 'developer';
 }
 
 /** 有未回覆、且這次瀏覽沒有手動收合過，就自動展開；sessionStorage 不能用時當作沒收合過。 */
@@ -66,7 +91,7 @@ export function sessionStorageOrNull(): StorageLike | null {
 }
 
 /** 目前頁籤＋搜尋關鍵字篩出來的清單（面板畫出來的就是這份，自動選第一張也看這份）。 */
-export function visibleItems<T extends { awaiting_reply?: boolean; title: string; number: number }>(items: T[], tab: ChatTab, keyword = ''): T[] {
+export function visibleItems<T extends { status_key?: string; title: string; number: number }>(items: T[], tab: ChatTab, keyword = ''): T[] {
     const needle = keyword.trim().toLowerCase();
     const tabItems = filterByTab(items, tab);
     if (needle === '') {

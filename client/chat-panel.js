@@ -4,7 +4,7 @@
 
 import { badgeText, countUnreadReports, orderConversations, unreadById, unreadDotLabel, unreadSummary } from '../src/shared/conversation';
 import { UNREAD_DOT_CLASS, UNREAD_FILTER_CLASS, UNREAD_SUMMARY_TONES } from '../src/worker/views/chat-classes';
-import { EMPTY_THREAD_TEXT, autoSelectTarget, chatTabCounts, rememberDismissed, sessionStorageOrNull, shouldAutoOpen, visibleItems } from '../src/shared/chat-tabs';
+import { EMPTY_THREAD_TEXT, autoSelectTarget, chatTabCounts, defaultChatTab, rememberDismissed, sessionStorageOrNull, shouldAutoOpen, visibleItems } from '../src/shared/chat-tabs';
 import { fileProblem, MAX_FILES as DEFAULT_MAX_FILES_RULE } from '../src/shared/attachment-rules';
 import { bindAttachmentComposer } from './attachment-composer.js';
 import { renderMessageDrafts } from './message-drafts.js';
@@ -80,8 +80,9 @@ if (root) {
         maxFiles: DEFAULT_MAX_FILES,
         maxFileBytes: DEFAULT_MAX_FILE_BYTES,
         threadRequest: 0,
-        // 「未回覆／已回覆」頁籤，預設未回覆。
-        tab: 'awaiting',
+        // 「待處理／待回覆／已完成」頁籤；第一次取回清單時依預設規則決定，使用者手動切過就不再自動換。
+        tab: 'developer',
+        tabChosen: false,
         autoOpenChecked: false,
         // 客戶端頁面載入時自動彈出的面板：先「偷看」第一張，不標已讀，等使用者真的操作才標（見 confirmRead）。
         peek: false,
@@ -293,6 +294,10 @@ if (root) {
             const openId = isOpen() && !state.peek ? openConversationId() : null;
             state.items = reorder(data.items);
             state.loaded = true;
+            // 第一次取回清單時決定預設頁籤；之後輪詢不會把使用者看的頁籤跳回去。
+            if (!state.autoOpenChecked && !state.tabChosen) {
+                state.tab = defaultChatTab(state.items, isOwnerViewer);
+            }
             // 正在看的那張每次刷新都會標為已讀；清單若比它早一步取回，仍當作已讀。
             const openItem = state.items.find((item) => item.id === openId);
             if (openItem && openItem.unread > 0) {
@@ -304,11 +309,10 @@ if (root) {
                 updateLauncherBadge(data.unread_total);
             }
             syncPage();
-            // 開頁第一次取回清單：有未回覆、這次瀏覽沒手動收合過，就自動展開（清單視圖、未回覆頁籤）。
+            // 開頁第一次取回清單：有未回覆、這次瀏覽沒手動收合過，就自動展開（清單視圖、預設頁籤）。
             if (!state.autoOpenChecked) {
                 state.autoOpenChecked = true;
                 if (!isOpen() && shouldAutoOpen(data.awaiting_total ?? 0, sessionStorageOrNull())) {
-                    state.tab = 'awaiting';
                     setView('list');
                     openPanel({ autoSelect: false });
                     // 團隊端有沒送出的待審留言時，直接打開第一張有草稿的單（草稿顯示在留言串最下面）。
@@ -609,7 +613,8 @@ if (root) {
     tabButtons.forEach((button) => {
         button.addEventListener('click', () => {
             state.peek = false;
-            state.tab = button.dataset.chatTab === 'replied' ? 'replied' : 'awaiting';
+            state.tabChosen = true;
+            state.tab = ['developer', 'client', 'completed'].includes(button.dataset.chatTab) ? button.dataset.chatTab : 'developer';
             renderList();
             selectFirst({ force: true });
         });

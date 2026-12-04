@@ -1,6 +1,6 @@
 import { raw } from 'hono/html';
 import type { Child, FC } from 'hono/jsx';
-import { DELETED_RECORD_LABEL, statusDotClass, statusLabel, type ReportStatus, type StatusLabels } from '../../shared/status';
+import { DELETED_RECORD_LABEL, statusDotClass, statusLabel, TAB_LABELS, type ReportStatus, type StatusLabels } from '../../shared/status';
 import { badgeText, unreadDotLabel } from '../../shared/conversation';
 import { formatAbsolute, formatRelative, formatShort } from '../../shared/time';
 import type { FeedbackConfig } from '../env';
@@ -423,8 +423,9 @@ export const ChatPanel: FC<{ v: ViewContext; slug: string; viewer: 'owner' | 'cl
                         <input id="chat-search" type="search" placeholder="搜尋標題或編號" autocomplete="off" class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10" data-chat-search />
                     </div>
                     <div class="flex shrink-0 gap-1 border-b border-slate-100 px-3 pt-2" role="tablist" aria-label="對話分類" data-chat-tabs>
-                        <button type="button" role="tab" aria-selected="true" class="-mb-px border-b-2 border-teal-700 px-2.5 pb-2 text-xs font-semibold text-teal-800" data-chat-tab="awaiting">未回覆 <span data-chat-tab-count="awaiting">0</span></button>
-                        <button type="button" role="tab" aria-selected="false" class="-mb-px border-b-2 border-transparent px-2.5 pb-2 text-xs font-semibold text-slate-500 hover:text-slate-900" data-chat-tab="replied">已回覆 <span data-chat-tab-count="replied">0</span></button>
+                        <button type="button" role="tab" aria-selected="true" class="-mb-px border-b-2 border-teal-700 text-teal-800 px-2.5 pb-2 text-xs font-semibold" data-chat-tab="developer">{TAB_LABELS.developer} <span data-chat-tab-count="developer">0</span></button>
+                        <button type="button" role="tab" aria-selected="false" class="-mb-px border-b-2 border-transparent text-slate-500 hover:text-slate-900 px-2.5 pb-2 text-xs font-semibold" data-chat-tab="client">{TAB_LABELS.client} <span data-chat-tab-count="client">0</span></button>
+                        <button type="button" role="tab" aria-selected="false" class="-mb-px border-b-2 border-transparent text-slate-500 hover:text-slate-900 px-2.5 pb-2 text-xs font-semibold" data-chat-tab="completed">{TAB_LABELS.completed} <span data-chat-tab-count="completed">0</span></button>
                     </div>
                     <ul class="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto" aria-label="回饋單對話清單" data-chat-list></ul>
                     <p class="p-6 text-center text-sm text-slate-500" data-chat-list-status>載入中…</p>

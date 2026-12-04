@@ -1244,6 +1244,7 @@ web.get('/p/:slug/conversations', async (c) => {
             number: row.seq,
             title: row.title,
             status: statusLabel(row.status, cfg.statusLabels),
+            status_key: row.status,
             deleted: row.client_deleted_at !== null,
             preview: row.latest_body !== null ? messagePreview(row.latest_body) : null,
             preview_is_mine: row.latest_author !== null && (row.latest_author !== 'reporter') === isOwner,

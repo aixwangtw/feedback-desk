@@ -25,26 +25,26 @@ async function unreadOf(browser: Browser, seeded: SeededProject, report: Report)
 
 describe('對話面板自動選第一張的純邏輯', () => {
     const items = [
-        { id: 'a', awaiting_reply: true, title: '登入壞了', number: 3 },
-        { id: 'b', awaiting_reply: false, title: '報表', number: 2 },
-        { id: 'c', awaiting_reply: true, title: '登出', number: 1 },
+        { id: 'a', status_key: 'new', title: '登入壞了', number: 3 },
+        { id: 'b', status_key: 'completed', title: '報表', number: 2 },
+        { id: 'c', status_key: 'new', title: '登出', number: 1 },
     ];
 
     it('filters by tab and keyword (title or number)', () => {
-        expect(visibleItems(items, 'awaiting').map((item) => item.id)).toEqual(['a', 'c']);
-        expect(visibleItems(items, 'awaiting', '登出').map((item) => item.id)).toEqual(['c']);
-        expect(visibleItems(items, 'awaiting', '#3').map((item) => item.id)).toEqual(['a']);
-        expect(visibleItems(items, 'replied', '登')).toEqual([]);
+        expect(visibleItems(items, 'developer').map((item) => item.id)).toEqual(['a', 'c']);
+        expect(visibleItems(items, 'developer', '登出').map((item) => item.id)).toEqual(['c']);
+        expect(visibleItems(items, 'developer', '#3').map((item) => item.id)).toEqual(['a']);
+        expect(visibleItems(items, 'completed', '登')).toEqual([]);
     });
 
     it('opens the first of the current tab, shows the empty state, and keeps a viewed thread unless forced', () => {
-        const awaiting = visibleItems(items, 'awaiting');
+        const awaiting = visibleItems(items, 'developer');
         expect(autoSelectTarget(awaiting, {})).toEqual({ action: 'open', id: 'a' });
         expect(autoSelectTarget([], { currentId: 'a', viewing: true, force: true })).toEqual({ action: 'empty' });
         expect(autoSelectTarget(awaiting, { currentId: 'c', viewing: true })).toEqual({ action: 'keep' });
         expect(autoSelectTarget(awaiting, { currentId: 'c', viewing: true, force: true })).toEqual({ action: 'open', id: 'a' });
         expect(autoSelectTarget(awaiting, { currentId: 'a', viewing: true, force: true })).toEqual({ action: 'keep' });
-        expect(autoSelectTarget(visibleItems(items, 'replied'), { currentId: 'a', viewing: false })).toEqual({ action: 'open', id: 'b' });
+        expect(autoSelectTarget(visibleItems(items, 'completed'), { currentId: 'a', viewing: false })).toEqual({ action: 'open', id: 'b' });
         expect(EMPTY_THREAD_TEXT).toBe('目前沒有回饋單');
     });
 });

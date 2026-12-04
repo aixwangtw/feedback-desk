@@ -165,7 +165,7 @@ class FeedbackConversationController extends Controller
     }
 
     /**
-     * @return array{id: string, number: int, title: string, status: string, deleted: bool, preview: string|null, preview_is_mine: bool, latest_at: string|null, latest_label: string|null, created_at: string, unread: int, adjustment_updated: bool, has_update: bool, awaiting_reply: bool, messages_count: int, creator: string, thread_url: string, page_url: string}
+     * @return array{id: string, number: int, title: string, status: string, status_key: string, deleted: bool, preview: string|null, preview_is_mine: bool, latest_at: string|null, latest_label: string|null, created_at: string, unread: int, adjustment_updated: bool, has_update: bool, awaiting_reply: bool, messages_count: int, creator: string, thread_url: string, page_url: string}
      */
     private function listItem(FeedbackProject $project, FeedbackReport $report, int $number, bool $isOwner): array
     {
@@ -180,6 +180,7 @@ class FeedbackConversationController extends Controller
             'number' => $number,
             'title' => $report->title,
             'status' => $report->displayStatusLabel($project),
+            'status_key' => $report->status->value,
             'deleted' => $report->isDeletedByClient(),
             'preview' => $report->latest_message_body !== null
                 ? Str::limit(Str::squish((string) $report->latest_message_body), self::PREVIEW_LENGTH)

@@ -3,7 +3,7 @@
 
 import { orderConversations } from './chat-order';
 import { renderMessageDrafts } from './message-drafts';
-import { EMPTY_THREAD_TEXT, autoSelectTarget, rememberDismissed, shouldAutoOpen, tabCounts, visibleItems } from './chat-tabs';
+import { EMPTY_THREAD_TEXT, autoSelectTarget, defaultTab, rememberDismissed, shouldAutoOpen, tabCounts, visibleItems } from './chat-tabs';
 import { clearReportUnread } from './report-read';
 import { isEditingMessage, replaceKeepingOpen } from './thread-details';
 import { badgeText, countUnreadReports, unreadById, unreadSummary, withUnreadInLabel, withUnreadInTitle } from './chat-unread';
@@ -69,7 +69,10 @@ if (root) {
         albumFor: null,
         lastListFetch: 0,
         threadRequest: 0,
-        tab: 'awaiting',
+        tab: 'developer',
+        // 使用者手動切過頁籤後，輪詢更新不再改回預設頁籤。
+        tabChosen: false,
+        tabDefaulted: false,
         autoOpenChecked: false,
         // 客戶端頁面載入時自動彈出的面板：先「偷看」第一張，不標已讀，等使用者真的操作才標（見 confirmRead）。
         peek: false,
@@ -323,7 +326,7 @@ if (root) {
         } else if (items.length === 0) {
             listStatus.textContent = state.items.length === 0
                 ? '還沒有回饋單。'
-                : (keyword === '' ? (state.tab === 'awaiting' ? '沒有等你回覆的單。' : '沒有等對方回覆的單。') : '沒有符合的回饋單。');
+                : (keyword === '' ? '這一頁沒有回饋單。' : '沒有符合的回饋單。');
         }
     };
 
@@ -345,11 +348,15 @@ if (root) {
                 updateLauncherBadge(data.unread_total);
             }
             syncPage();
+            if (!state.tabDefaulted && !state.tabChosen) {
+                // 第一次載入完成：依規則挑預設頁籤；之後輪詢不再動頁籤。
+                state.tab = defaultTab(state.items, isOwnerViewer);
+            }
+            state.tabDefaulted = true;
             if (!state.autoOpenChecked) {
                 // 開頁面時有「對方最後發言、自己還沒回」的單就自動展開；這次瀏覽手動收合過就不再自動展開。
                 state.autoOpenChecked = true;
                 if (!isOpen() && shouldAutoOpen(data.awaiting_total ?? 0, sessionStore)) {
-                    state.tab = 'awaiting';
                     openPanel({ autoSelect: false });
                     setView('list');
                     // 團隊端有沒送出的待審留言時，直接打開第一張有草稿的單（草稿顯示在留言串最下面）。
@@ -630,6 +637,7 @@ if (root) {
 
     tabButtons.forEach((button) => button.addEventListener('click', () => {
         state.peek = false;
+        state.tabChosen = true;
         state.tab = button.dataset.chatTab;
         renderList();
         selectFirst({ force: true });

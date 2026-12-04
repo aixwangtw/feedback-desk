@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
- * 右下角對話面板的「未回覆／已回覆」：未回覆＝對方最後發言、自己還沒回（已完成的單不算）。
+ * 右下角對話面板的「未回覆」判斷（自動展開用）：未回覆＝對方最後發言、自己還沒回（已完成的單不算）。
  * 沒有留言的單以開單的人當最後發言者。待審留言草稿不算回覆，也不出現在客戶端。
  */
 class FeedbackChatAwaitingReplyTest extends TestCase
@@ -71,16 +71,30 @@ class FeedbackChatAwaitingReplyTest extends TestCase
         $this->assertSame(1, $this->getJson(route('feedback.conversations.index', $this->project))->json('awaiting_total'));
     }
 
-    public function test_panel_markup_has_awaiting_and_replied_tabs(): void
+    public function test_list_items_carry_status_key_for_the_three_tabs(): void
+    {
+        $this->report('等工程師', ['status' => FeedbackReportStatus::New]);
+        $this->report('等客戶', ['status' => FeedbackReportStatus::NeedsInput]);
+        $this->report('做完了', ['status' => FeedbackReportStatus::Completed]);
+
+        $this->actingAsOwner();
+        $keys = collect($this->getJson(route('feedback.conversations.index', $this->project))->json('items'))->pluck('status_key', 'title')->all();
+
+        $this->assertEquals(['等工程師' => 'new', '等客戶' => 'needs_input', '做完了' => 'completed'], $keys);
+    }
+
+    public function test_panel_markup_has_three_status_tabs(): void
     {
         $this->actingAsOwner();
 
         $this->get(route('feedback.portal', $this->project))
             ->assertOk()
-            ->assertSee('data-chat-tab="awaiting"', false)
-            ->assertSee('data-chat-tab="replied"', false)
-            ->assertSee('未回覆')
-            ->assertSee('已回覆');
+            ->assertSee('data-chat-tab="developer"', false)
+            ->assertSee('data-chat-tab="client"', false)
+            ->assertSee('data-chat-tab="completed"', false)
+            ->assertSee('待處理')
+            ->assertSee('待回覆')
+            ->assertSee('已完成');
     }
 
     /**

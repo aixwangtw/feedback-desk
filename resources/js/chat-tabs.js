@@ -1,17 +1,44 @@
-// 右下角對話面板的「未回覆／已回覆」頁籤與自動展開規則（純邏輯，DOM 在 chat-panel.js）。
-// 未回覆＝對方最後發言、自己還沒回（伺服器端算好的 awaiting_reply）；待審留言草稿不算回覆。
+// 右下角對話面板的「待處理／待回覆／已完成」頁籤（與清單同一套）與自動展開規則（純邏輯，DOM 在 chat-panel.js）。
+// 自動展開仍看伺服器端算好的 awaiting_reply（對方最後發言、自己還沒回；待審留言草稿不算回覆）。
 
-export const CHAT_TABS = ['awaiting', 'replied'];
+export const CHAT_TABS = ['developer', 'client', 'completed'];
+
+/** 頁籤名稱與清單、看板固定一致（App\Support\FeedbackWaitingOn::tabLabel）。 */
+export const TAB_LABELS = { developer: '待處理', client: '待回覆', completed: '已完成' };
 
 /** 手動收合後記在 sessionStorage，同一次瀏覽不再自動展開。 */
 export const CHAT_DISMISSED_KEY = 'feedback-chat-dismissed';
 
-export const filterByTab = (items, tab) => items.filter((item) => (tab === 'awaiting') === (item.awaiting_reply === true));
+/** 狀態（伺服器給的 status_key）對應頁籤：new＝等工程師、needs_input＝等客戶、completed＝已完成。 */
+export const tabOf = (item) => {
+    if (item.status_key === 'completed') {
+        return 'completed';
+    }
+
+    return item.status_key === 'needs_input' ? 'client' : 'developer';
+};
+
+export const filterByTab = (items, tab) => items.filter((item) => tabOf(item) === tab);
 
 export const tabCounts = (items) => ({
-    awaiting: items.filter((item) => item.awaiting_reply === true).length,
-    replied: items.filter((item) => item.awaiting_reply !== true).length,
+    developer: items.filter((item) => tabOf(item) === 'developer').length,
+    client: items.filter((item) => tabOf(item) === 'client').length,
+    completed: items.filter((item) => tabOf(item) === 'completed').length,
 });
+
+/**
+ * 面板第一次載入完成時預設開哪一頁。
+ * 開發團隊：待處理有單開待處理，否則開待回覆（待回覆也是 0 時仍開待回覆）。
+ * 客戶端：客戶該動手的是待回覆，有單開待回覆，否則開待處理。
+ */
+export const defaultTab = (items, isOwnerViewer) => {
+    const counts = tabCounts(items);
+    if (isOwnerViewer) {
+        return counts.developer > 0 ? 'developer' : 'client';
+    }
+
+    return counts.client > 0 ? 'client' : 'developer';
+};
 
 /** 有未回覆、且這次瀏覽沒有手動收合過，就自動展開；sessionStorage 不能用時當作沒收合過。 */
 export const shouldAutoOpen = (awaitingTotal, storage) => {
